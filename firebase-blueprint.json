@@ -1,0 +1,336 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna sistem peminjaman kampus Pinjamin (mahasiswa, dosen, atau admin).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "UID Firebase Auth pengguna.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nama": {
+          "type": "string",
+          "description": "Nama lengkap pengguna.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Alamat email Google pengguna.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "peran": {
+          "type": "string",
+          "description": "Peran pengguna dalam aplikasi.",
+          "enum": ["peminjam", "admin"]
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "URL foto profil Google (opsional).",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan akun di Firestore."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan profil terakhir."
+        }
+      },
+      "required": ["id", "nama", "email", "peran", "createdAt", "updatedAt"]
+    },
+    "Aset": {
+      "title": "Aset",
+      "description": "Data inventaris alat atau ruangan kampus yang dapat dipinjam.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID dokumen aset.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nama": {
+          "type": "string",
+          "description": "Nama alat atau ruangan.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "kategori": {
+          "type": "string",
+          "description": "Kategori aset kampus.",
+          "enum": ["alat", "ruangan"]
+        },
+        "deskripsi": {
+          "type": "string",
+          "description": "Deskripsi spesifikasi dan aturan penggunaan aset.",
+          "maxLength": 600
+        },
+        "jumlah": {
+          "type": "number",
+          "description": "Jumlah stok unit tersedia (untuk alat >= 1, untuk ruangan = 1)."
+        },
+        "kapasitas": {
+          "type": "number",
+          "description": "Kapasitas orang (untuk ruangan >= 1, untuk alat = 0)."
+        },
+        "lokasi": {
+          "type": "string",
+          "description": "Lokasi gedung atau lantai penempatan aset.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "description": "Status operasional aset.",
+          "enum": ["tersedia", "perawatan"]
+        },
+        "urlGambar": {
+          "type": "string",
+          "description": "URL gambar ilustrasi atau foto aset (opsional).",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu aset ditambahkan."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu aset terakhir diperbarui."
+        }
+      },
+      "required": ["id", "nama", "kategori", "deskripsi", "jumlah", "kapasitas", "lokasi", "status", "createdAt", "updatedAt"]
+    },
+    "Peminjaman": {
+      "title": "Peminjaman",
+      "description": "Rekaman pengajuan dan transaksi peminjaman alat atau ruangan oleh pengguna.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID unik pengajuan peminjaman.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "idUser": {
+          "type": "string",
+          "description": "UID peminjam.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "namaPeminjam": {
+          "type": "string",
+          "description": "Nama peminjam saat pengajuan dibuat.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "idAset": {
+          "type": "string",
+          "description": "ID aset yang dipinjam.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "namaAset": {
+          "type": "string",
+          "description": "Nama aset yang dipinjam.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "kategoriAset": {
+          "type": "string",
+          "description": "Kategori aset saat dipinjam.",
+          "enum": ["alat", "ruangan"]
+        },
+        "jumlahPinjam": {
+          "type": "number",
+          "description": "Jumlah unit yang diajukan (1 untuk ruangan)."
+        },
+        "tanggalPinjam": {
+          "type": "string",
+          "description": "Tanggal peminjaman format YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "jamMulai": {
+          "type": "string",
+          "description": "Jam mulai peminjaman format HH:MM.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "jamSelesai": {
+          "type": "string",
+          "description": "Jam selesai peminjaman format HH:MM.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "keperluan": {
+          "type": "string",
+          "description": "Alasan atau kegiatan peminjaman.",
+          "minLength": 3,
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "description": "Status alur peminjaman.",
+          "enum": ["menunggu", "disetujui", "ditolak", "dipinjam", "dikembalikan", "dibatalkan"]
+        },
+        "catatanAdmin": {
+          "type": "string",
+          "description": "Catatan atau alasan penolakan dari admin.",
+          "maxLength": 400
+        },
+        "waktuDibuat": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pengajuan dibuat."
+        },
+        "waktuDiperbarui": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pengajuan terakhir diubah."
+        }
+      },
+      "required": [
+        "id",
+        "idUser",
+        "namaPeminjam",
+        "idAset",
+        "namaAset",
+        "kategoriAset",
+        "jumlahPinjam",
+        "tanggalPinjam",
+        "jamMulai",
+        "jamSelesai",
+        "keperluan",
+        "status",
+        "catatanAdmin",
+        "waktuDibuat",
+        "waktuDiperbarui"
+      ]
+    },
+    "JadwalAset": {
+      "title": "JadwalAset",
+      "description": "Proyeksi slot waktu terpakai per aset tanpa PII untuk pengecekan bentrok jadwal dan kalender ketersediaan.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID dokumen jadwal (sama dengan ID peminjaman).",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "idUser": {
+          "type": "string",
+          "description": "UID pemilik peminjaman.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "idAset": {
+          "type": "string",
+          "description": "ID aset terkait.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tanggalPinjam": {
+          "type": "string",
+          "description": "Tanggal format YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "jamMulai": {
+          "type": "string",
+          "description": "Jam mulai format HH:MM.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "jamSelesai": {
+          "type": "string",
+          "description": "Jam selesai format HH:MM.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "jumlahPinjam": {
+          "type": "number",
+          "description": "Jumlah unit terpakai pada slot ini."
+        },
+        "status": {
+          "type": "string",
+          "description": "Status slot.",
+          "enum": ["menunggu", "disetujui", "ditolak", "dipinjam", "dikembalikan", "dibatalkan"]
+        },
+        "waktuDiperbarui": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu slot terakhir diperbarui."
+        }
+      },
+      "required": ["id", "idUser", "idAset", "tanggalPinjam", "jamMulai", "jamSelesai", "jumlahPinjam", "status", "waktuDiperbarui"]
+    },
+    "AppMeta": {
+      "title": "AppMeta",
+      "description": "Dokumen penanda inisialisasi data contoh aplikasi.",
+      "type": "object",
+      "properties": {
+        "seededAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu inisialisasi data contoh."
+        },
+        "seededBy": {
+          "type": "string",
+          "description": "UID admin yang menjalankan inisialisasi.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["seededAt", "seededBy"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Data profil dan peran pengguna (PII email terisolasi untuk pemilik & admin)."
+    },
+    "/aset/{asetId}": {
+      "schema": { "$ref": "#/entities/Aset" },
+      "description": "Katalog alat dan ruangan kampus."
+    },
+    "/peminjaman/{peminjamanId}": {
+      "schema": { "$ref": "#/entities/Peminjaman" },
+      "description": "Riwayat dan pengajuan peminjaman pribadi per pengguna (admin dapat mengakses semua)."
+    },
+    "/jadwal_aset/{jadwalId}": {
+      "schema": { "$ref": "#/entities/JadwalAset" },
+      "description": "Proyeksi slot waktu terpakai tanpa data sensitif untuk cek bentrok & kalender ketersediaan."
+    },
+    "/app_meta/{docId}": {
+      "schema": { "$ref": "#/entities/AppMeta" },
+      "description": "Penanda status seeding awal aplikasi."
+    }
+  }
+}

@@ -1,0 +1,318 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email in [
+        'sucielfiraa@gmail.com'
+      ];
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.peran == 'admin'
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['id', 'nama', 'email', 'peran', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'nama', 'email', 'peran', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.peran in ['peminjam', 'admin']
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAset(data) {
+      return data.keys().hasAll(['id', 'nama', 'kategori', 'deskripsi', 'jumlah', 'kapasitas', 'lokasi', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'nama', 'kategori', 'deskripsi', 'jumlah', 'kapasitas', 'lokasi', 'status', 'urlGambar', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.nama is string && data.nama.size() >= 2 && data.nama.size() <= 120
+        && data.kategori in ['alat', 'ruangan']
+        && data.deskripsi is string && data.deskripsi.size() <= 600
+        && data.jumlah is number && data.jumlah >= 1 && data.jumlah <= 1000
+        && data.kapasitas is number && data.kapasitas >= 0 && data.kapasitas <= 5000
+        && data.lokasi is string && data.lokasi.size() >= 2 && data.lokasi.size() <= 120
+        && data.status in ['tersedia', 'perawatan']
+        && (!('urlGambar' in data) || (data.urlGambar is string && data.urlGambar.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPeminjaman(data) {
+      return data.keys().hasAll([
+          'id', 'idUser', 'namaPeminjam', 'idAset', 'namaAset', 'kategoriAset',
+          'jumlahPinjam', 'tanggalPinjam', 'jamMulai', 'jamSelesai', 'keperluan',
+          'status', 'catatanAdmin', 'waktuDibuat', 'waktuDiperbarui'
+        ])
+        && data.keys().hasOnly([
+          'id', 'idUser', 'namaPeminjam', 'idAset', 'namaAset', 'kategoriAset',
+          'jumlahPinjam', 'tanggalPinjam', 'jamMulai', 'jamSelesai', 'keperluan',
+          'status', 'catatanAdmin', 'waktuDibuat', 'waktuDiperbarui'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.idUser)
+        && data.namaPeminjam is string && data.namaPeminjam.size() >= 1 && data.namaPeminjam.size() <= 100
+        && isValidId(data.idAset)
+        && data.namaAset is string && data.namaAset.size() >= 1 && data.namaAset.size() <= 120
+        && data.kategoriAset in ['alat', 'ruangan']
+        && data.jumlahPinjam is number && data.jumlahPinjam >= 1 && data.jumlahPinjam <= 1000
+        && data.tanggalPinjam is string && data.tanggalPinjam.size() == 10 && data.tanggalPinjam.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.jamMulai is string && data.jamMulai.size() == 5 && data.jamMulai.matches('^\\d{2}:\\d{2}$')
+        && data.jamSelesai is string && data.jamSelesai.size() == 5 && data.jamSelesai.matches('^\\d{2}:\\d{2}$')
+        && data.jamMulai < data.jamSelesai
+        && data.keperluan is string && data.keperluan.size() >= 3 && data.keperluan.size() <= 400
+        && data.status in ['menunggu', 'disetujui', 'ditolak', 'dipinjam', 'dikembalikan', 'dibatalkan']
+        && data.catatanAdmin is string && data.catatanAdmin.size() <= 400
+        && data.waktuDibuat is timestamp
+        && data.waktuDiperbarui is timestamp;
+    }
+
+    function isValidJadwalAset(data) {
+      return data.keys().hasAll([
+          'id', 'idUser', 'idAset', 'tanggalPinjam', 'jamMulai', 'jamSelesai',
+          'jumlahPinjam', 'status', 'waktuDiperbarui'
+        ])
+        && data.keys().hasOnly([
+          'id', 'idUser', 'idAset', 'tanggalPinjam', 'jamMulai', 'jamSelesai',
+          'jumlahPinjam', 'status', 'waktuDiperbarui'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.idUser)
+        && isValidId(data.idAset)
+        && data.tanggalPinjam is string && data.tanggalPinjam.size() == 10 && data.tanggalPinjam.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.jamMulai is string && data.jamMulai.size() == 5 && data.jamMulai.matches('^\\d{2}:\\d{2}$')
+        && data.jamSelesai is string && data.jamSelesai.size() == 5 && data.jamSelesai.matches('^\\d{2}:\\d{2}$')
+        && data.jamMulai < data.jamSelesai
+        && data.jumlahPinjam is number && data.jumlahPinjam >= 1 && data.jumlahPinjam <= 1000
+        && data.status in ['menunggu', 'disetujui', 'ditolak', 'dipinjam', 'dikembalikan', 'dibatalkan']
+        && data.waktuDiperbarui is timestamp;
+    }
+
+    function isValidAppMeta(data) {
+      return data.keys().hasAll(['seededAt', 'seededBy'])
+        && data.keys().hasOnly(['seededAt', 'seededBy'])
+        && isValidId(data.seededBy)
+        && data.seededAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Users (PII Protected)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && isOwner(userId)
+        && incoming().id == userId
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrappedAdmin() && incoming().peran in ['peminjam', 'admin']) ||
+          (incoming().peran == 'peminjam')
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().id == existing().id
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['peran', 'nama', 'photoURL', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().peran == existing().peran && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'photoURL', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 2. Aset (Campus Catalog)
+    match /aset/{asetId} {
+      allow get: if isSignedIn() && isValidId(asetId);
+      allow list: if isSignedIn();
+
+      allow create: if isAdmin()
+        && isValidId(asetId)
+        && isValidAset(incoming())
+        && incoming().id == asetId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(asetId)
+        && isValidAset(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nama', 'kategori', 'deskripsi', 'jumlah', 'kapasitas', 'lokasi', 'status', 'urlGambar', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(asetId) && isAdmin();
+    }
+
+    // 3. Peminjaman (Owner & Admin Scoped)
+    match /peminjaman/{peminjamanId} {
+      allow get: if isValidId(peminjamanId) && (isAdmin() || (isSignedIn() && existing().idUser == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.idUser == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(peminjamanId)
+        && isValidPeminjaman(incoming())
+        && incoming().id == peminjamanId
+        && incoming().idUser == request.auth.uid
+        && incoming().status == 'menunggu'
+        && incoming().catatanAdmin == ''
+        && incoming().waktuDibuat == request.time
+        && incoming().waktuDiperbarui == request.time
+        && exists(/databases/$(database)/documents/aset/$(incoming().idAset))
+        && get(/databases/$(database)/documents/aset/$(incoming().idAset)).data.status == 'tersedia'
+        && incoming().jumlahPinjam <= get(/databases/$(database)/documents/aset/$(incoming().idAset)).data.jumlah
+        && existsAfter(/databases/$(database)/documents/jadwal_aset/$(peminjamanId))
+        && getAfter(/databases/$(database)/documents/jadwal_aset/$(peminjamanId)).data.idAset == incoming().idAset
+        && getAfter(/databases/$(database)/documents/jadwal_aset/$(peminjamanId)).data.status == 'menunggu';
+
+      allow update: if isVerifiedUser()
+        && isValidId(peminjamanId)
+        && isValidPeminjaman(incoming())
+        && incoming().id == existing().id
+        && incoming().idUser == existing().idUser
+        && incoming().waktuDibuat == existing().waktuDibuat
+        && incoming().waktuDiperbarui == request.time
+        && getAfter(/databases/$(database)/documents/jadwal_aset/$(peminjamanId)).data.status == incoming().status
+        && getAfter(/databases/$(database)/documents/jadwal_aset/$(peminjamanId)).data.idAset == incoming().idAset
+        && getAfter(/databases/$(database)/documents/jadwal_aset/$(peminjamanId)).data.jumlahPinjam == incoming().jumlahPinjam
+        && getAfter(/databases/$(database)/documents/jadwal_aset/$(peminjamanId)).data.tanggalPinjam == incoming().tanggalPinjam
+        && getAfter(/databases/$(database)/documents/jadwal_aset/$(peminjamanId)).data.jamMulai == incoming().jamMulai
+        && getAfter(/databases/$(database)/documents/jadwal_aset/$(peminjamanId)).data.jamSelesai == incoming().jamSelesai
+        && (
+          // Action: Admin approval / rejection / return
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'catatanAdmin', 'waktuDiperbarui']) &&
+            (incoming().status != 'ditolak' || incoming().catatanAdmin.size() >= 3)
+          ) ||
+          // Action: Borrower edits pending booking
+          (
+            existing().idUser == request.auth.uid &&
+            existing().status == 'menunggu' &&
+            incoming().status == 'menunggu' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'idAset', 'namaAset', 'kategoriAset', 'jumlahPinjam',
+              'tanggalPinjam', 'jamMulai', 'jamSelesai', 'keperluan', 'waktuDiperbarui'
+            ]) &&
+            exists(/databases/$(database)/documents/aset/$(incoming().idAset)) &&
+            get(/databases/$(database)/documents/aset/$(incoming().idAset)).data.status == 'tersedia' &&
+            incoming().jumlahPinjam <= get(/databases/$(database)/documents/aset/$(incoming().idAset)).data.jumlah
+          ) ||
+          // Action: Borrower cancels pending booking
+          (
+            existing().idUser == request.auth.uid &&
+            existing().status == 'menunggu' &&
+            incoming().status == 'dibatalkan' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'waktuDiperbarui'])
+          )
+        );
+
+      allow delete: if isValidId(peminjamanId) && isAdmin();
+    }
+
+    // 4. Jadwal Aset (Non-PII Schedule Projection for Conflict Checks & Calendar)
+    match /jadwal_aset/{jadwalId} {
+      allow get: if isSignedIn() && isValidId(jadwalId);
+      allow list: if isSignedIn();
+
+      allow create: if isVerifiedUser()
+        && isValidId(jadwalId)
+        && isValidJadwalAset(incoming())
+        && incoming().id == jadwalId
+        && incoming().idUser == request.auth.uid
+        && incoming().status == 'menunggu'
+        && incoming().waktuDiperbarui == request.time
+        && existsAfter(/databases/$(database)/documents/peminjaman/$(jadwalId));
+
+      allow update: if isVerifiedUser()
+        && isValidId(jadwalId)
+        && isValidJadwalAset(incoming())
+        && incoming().id == existing().id
+        && incoming().idUser == existing().idUser
+        && incoming().waktuDiperbarui == request.time
+        && existsAfter(/databases/$(database)/documents/peminjaman/$(jadwalId))
+        && (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'waktuDiperbarui'])
+          ) ||
+          (
+            existing().idUser == request.auth.uid &&
+            existing().status == 'menunggu' &&
+            incoming().status == 'menunggu' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'idAset', 'jumlahPinjam', 'tanggalPinjam', 'jamMulai', 'jamSelesai', 'waktuDiperbarui'
+            ])
+          ) ||
+          (
+            existing().idUser == request.auth.uid &&
+            existing().status == 'menunggu' &&
+            incoming().status == 'dibatalkan' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'waktuDiperbarui'])
+          )
+        );
+
+      allow delete: if isValidId(jadwalId) && isAdmin();
+    }
+
+    // 5. App Meta (Initial Seeding Sentinel)
+    match /app_meta/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(docId)
+        && isValidAppMeta(incoming())
+        && incoming().seededAt == request.time
+        && incoming().seededBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}

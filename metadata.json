@@ -1,0 +1,6 @@
+{
+  "name": "Pinjamin",
+  "description": "Pinjamin adalah sistem peminjaman alat dan ruangan kampus dengan pengecekan bentrok jadwal otomatis, kalender ketersediaan, dan persetujuan terintegrasi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
